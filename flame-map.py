@@ -27,11 +27,13 @@ class ElfFlameGenerator:
         self._nm = nm
         self._readelf = readelf
 
-    def _add_symbol_to_tree(self, tree, symbol, name, path_parts):
+    def _add_symbol_to_tree(self, tree, symbol, name, path_parts, warned_unmapped_sections):
         section = symbol["section"]
         category = next((k for k, v in self._section_categories.items() if section in v), None)
         if not category:
-            print(f"Found unmapped section: {section}. Specify mapping with -s", file=sys.stderr)
+            if section not in warned_unmapped_sections:
+                print(f"Found unmapped section: {section}. Specify mapping with -s", file=sys.stderr)
+                warned_unmapped_sections.add(section)
             return
 
         node = tree[category]
@@ -73,6 +75,8 @@ class ElfFlameGenerator:
         for category in self._section_categories:
             tree[category] = {}
 
+        warned_unmapped_sections = set()
+
         with subprocess.Popen(
             [self._nm, "--line-numbers", "--print-file-name", elf, *static_libraries], stdout=subprocess.PIPE
         ) as p:
@@ -105,11 +109,11 @@ class ElfFlameGenerator:
                     if root_dir in path_parts:
                         path_parts = path_parts[path_parts.index(root_dir) :]
 
-                self._add_symbol_to_tree(tree, symbol, match["name"], path_parts)
+                self._add_symbol_to_tree(tree, symbol, match["name"], path_parts, warned_unmapped_sections)
 
         for (name, _), symbol in symbols.items():
             if not symbol["found_in_nm"]:
-                self._add_symbol_to_tree(tree, symbol, name, ["<unknown>"])
+                self._add_symbol_to_tree(tree, symbol, name, ["<unknown>"], warned_unmapped_sections)
 
         def _visit_node(items, path):
             for name, node in items:
