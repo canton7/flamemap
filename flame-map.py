@@ -6,12 +6,21 @@ import argparse
 
 
 class ElfFlameGenerator:
+    _DEFAULT_SECTION_CATEGORIES = {
+        "flash": [".text", ".data", ".rodata"],
+        "ram": [".bss", ".data"],
+    }
+
     def __init__(self, section_categories, root_dirs, nm, readelf):
         if not section_categories:
-            section_categories = {
-                "flash": [".text", ".data", ".rodata"],
-                "ram": [".bss", ".data"],
-            }
+            section_categories = {}
+
+        # Add in any of our default sections which they haven't specified at all
+        all_mapped_sections = set(x for arr in section_categories.values() for x in arr)
+        for category, sections in self._DEFAULT_SECTION_CATEGORIES.items():
+            for section in sections:
+                if section not in all_mapped_sections:
+                    section_categories.setdefault(category, []).append(section)
 
         self._section_categories = section_categories
         self._root_dirs = root_dirs
