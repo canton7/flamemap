@@ -29,22 +29,23 @@ class ElfFlameGenerator:
 
     def _add_symbol_to_tree(self, tree, symbol, name, path_parts, warned_unmapped_sections):
         section = symbol["section"]
-        category = next((k for k, v in self._section_categories.items() if section in v), None)
-        if not category:
+        categories = [k for k, v in self._section_categories.items() if section in v]
+        if len(categories) == 0:
             if section not in warned_unmapped_sections:
                 print(f"Found unmapped section: {section}. Specify mapping with -s", file=sys.stderr)
                 warned_unmapped_sections.add(section)
             return
 
-        node = tree[category]
-        for part in path_parts:
-            child = node.get(part)
-            if not child:
-                child = {}
-                node[part] = child
-            node = child
-        file_node = node.setdefault(section, {})
-        file_node[name] = symbol["size"]
+        for category in categories:
+            node = tree[category]
+            for part in path_parts:
+                child = node.get(part)
+                if not child:
+                    child = {}
+                    node[part] = child
+                node = child
+            file_node = node.setdefault(section, {})
+            file_node[name] = symbol["size"]
 
     def generate(self, elf, static_libraries, output):
         sections = {}
